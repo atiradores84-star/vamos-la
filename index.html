@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Saldo de Plataforma</title>
+<style>
+html, body { margin:0; padding:0; width:100%; height:100%; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#121214; overflow:hidden; }
+.container { width:100%; height:100%; display:flex; flex-direction:column; justify-content:flex-start; align-items:center; padding:10px; box-sizing:border-box; background:#1a1a1a; overflow-y:auto; }
+h1 { text-align:center; margin:10px 0; font-size:2rem; color:#ffffff; text-shadow:0 0 12px #10b981; }
+.saldo { font-size:2.5rem; color:#fff; text-shadow:0 0 12px #2563eb; margin-bottom:10px; }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; justify-items:center; margin-bottom:15px; width:100%; max-width:400px; }
+button { width:100%; padding:14px; font-size:1.5rem; border:none; border-radius:12px; background:linear-gradient(135deg,#10b981,#059669); color:white; cursor:pointer; transition:0.3s; box-shadow:0 5px 10px rgba(0,0,0,0.5); }
+button:hover { transform:translateY(-3px) scale(1.05); box-shadow:0 8px 20px rgba(0,0,0,0.6); }
+.apagar-numero { background:#f59e0b; }
+.historico { width:95%; padding:10px; max-height:70%; overflow-y:auto; }
+.historico::-webkit-scrollbar { width:6px; }
+.historico::-webkit-scrollbar-thumb { background:#333; border-radius:3px; }
+.historico::-webkit-scrollbar-track { background:#1a1a1a; }
+.entry { background:#2c2c2c; padding:10px 12px; border-radius:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.5); transition:0.2s; cursor:pointer; }
+.entry:hover { background:#3a3a3a; transform:scale(1.02); }
+.valor { color:#10b981; font-weight:bold; font-size:1.2rem; }
+.hora { color:#aaa; font-size:0.85rem; text-align:right; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Saldo de Plataforma</h1>
+  <div class="saldo" id="saldo">0</div>
+  <div class="grid" id="numeros"></div>
+  <div class="historico" id="historico"></div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', ()=>{
+  const NUMEROS = Array.from({length:11}, (_,i)=>i);
+  const STORAGE_KEY = 'saldo-de-plataforma';
+  let historico = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+  let hoje = new Date().toISOString().split('T')[0];
+  let saldo = historico[hoje]?.reduce((a,b)=>a+b.valor,0) || 0;
+
+  const somClique = new Audio('https://www.soundjay.com/button/sounds/button-16.mp3');
+
+  const saldoDiv = document.getElementById('saldo');
+  const numerosDiv = document.getElementById('numeros');
+  const histDiv = document.getElementById('historico');
+
+  function atualizarSaldo(){
+    saldoDiv.textContent = saldo;
+  }
+
+  function atualizarHistorico(){
+    histDiv.innerHTML='';
+    if(historico[hoje]){
+      historico[hoje].forEach((entry,index)=>{
+        const div = document.createElement('div');
+        div.className='entry';
+        div.onclick = ()=>{
+          if(confirm('Apagar este número?')){
+            historico[hoje].splice(index,1);
+            saldo = historico[hoje]?.reduce((a,b)=>a+b.valor,0) || 0;
+            localStorage.setItem(STORAGE_KEY,JSON.stringify(historico));
+            atualizarSaldo();
+            atualizarHistorico();
+          }
+        };
+        const valorSpan = document.createElement('span');
+        valorSpan.className='valor';
+        valorSpan.textContent = `+${entry.valor}`;
+        const horaSpan = document.createElement('span');
+        horaSpan.className='hora';
+        horaSpan.textContent = `${entry.data} ${entry.hora}`;
+        div.appendChild(valorSpan);
+        div.appendChild(horaSpan);
+        histDiv.appendChild(div);
+      });
+    }
+  }
+
+  function adicionarValor(v){
+    const dataObj = new Date();
+    const hora = dataObj.toLocaleTimeString();
+    const data = dataObj.toLocaleDateString('pt-BR');
+    if(!historico[hoje]) historico[hoje]=[];
+    historico[hoje].push({valor:v,hora:hora,data:data});
+    saldo = historico[hoje].reduce((a,b)=>a+b.valor,0);
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(historico));
+    somClique.currentTime=0;
+    somClique.play().catch(()=>{});
+    atualizarSaldo();
+    atualizarHistorico();
+  }
+
+  function criarBotoes(){
+    numerosDiv.innerHTML='';
+    NUMEROS.forEach(n=>{
+      const btn=document.createElement('button');
+      btn.textContent=n;
+      btn.onclick=()=>adicionarValor(n);
+      numerosDiv.appendChild(btn);
+    });
+    const apagarBtn=document.createElement('button');
+    apagarBtn.textContent='Apagar Último';
+    apagarBtn.className='apagar-numero';
+    apagarBtn.onclick=()=>{
+      if(historico[hoje] && historico[hoje].length>0){
+        historico[hoje].pop(); // só apaga o último
+        saldo = historico[hoje]?.reduce((a,b)=>a+b.valor,0) || 0;
+        localStorage.setItem(STORAGE_KEY,JSON.stringify(historico));
+        atualizarSaldo();
+        atualizarHistorico();
+      }
+    };
+    numerosDiv.appendChild(apagarBtn);
+  }
+
+  criarBotoes();
+  atualizarSaldo();
+  atualizarHistorico();
+});
+</script>
+</body>
+</html>
